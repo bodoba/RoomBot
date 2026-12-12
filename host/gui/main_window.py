@@ -283,6 +283,7 @@ class MainWindow(QMainWindow):
         else:
             self._view.set_state(None)
             self._view.set_ultrasonic_readings(None)
+            self._video_view.set_ultrasonic_readings(None)
             self._set_camera_off()          # The camera state is now unknown.
 
     # ------------------------------------------------------------------
@@ -339,6 +340,7 @@ class MainWindow(QMainWindow):
 
     def _on_ultrasonic(self, readings: UltrasonicReadings) -> None:
         self._view.set_ultrasonic_readings(readings)
+        self._video_view.set_ultrasonic_readings(readings)
 
     def _on_lost(self, total: int) -> None:
         self._labels["lost"].setText(str(total))

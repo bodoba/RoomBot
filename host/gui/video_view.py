@@ -17,9 +17,17 @@
 # *********************************************************************************** #
 """Widget that shows video frames and keeps the aspect ratio."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPixmap
+from typing import Dict, Optional
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QLabel, QSizePolicy
+
+from gui.roomba_view import ULTRASONIC_LABELS, ultrasonic_color
+from models import UltrasonicReadings
+
+# Left-to-right order of the ultrasonic values in the overlay.
+OVERLAY_ORDER = ("left", "front", "right")
 
 
 class VideoView(QLabel):
@@ -38,6 +46,7 @@ class VideoView(QLabel):
 
         # Keep the original image so we can rescale it when the widget resizes.
         self._image = None
+        self._readings: Dict[str, int] = {}     # distances drawn on the overlay
         self.show_message("Camera off")
 
     def show_message(self, text: str) -> None:
@@ -51,6 +60,17 @@ class VideoView(QLabel):
         self._image = image
         self._update_pixmap()
 
+    def set_ultrasonic_readings(
+            self, readings: Optional[UltrasonicReadings]) -> None:
+        """Set the distances drawn at the bottom of the video, or None."""
+        distances = readings.distances if readings is not None else {}
+        self._readings = {
+            sensor_id: distance
+            for sensor_id, distance in distances.items()
+            if sensor_id in ULTRASONIC_LABELS and distance is not None
+        }
+        self._update_pixmap()
+
     def resizeEvent(self, event) -> None:
         """Rescale the current frame when the widget size changes."""
         super().resizeEvent(event)
@@ -62,4 +82,45 @@ class VideoView(QLabel):
             return
         scaled = QPixmap.fromImage(self._image).scaled(
             self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.setPixmap(scaled)
+        self.setPixmap(self._draw_overlay(scaled))
+
+    def _draw_overlay(self, pixmap: QPixmap) -> QPixmap:
+        """Paint the ultrasonic distances along the bottom of the frame.
+
+        Chips use the same colours as the robot view; sensors without a
+        reading get no chip at all.
+        """
+        if not self._readings:
+            return pixmap
+
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setFont(QFont("Helvetica", 10, QFont.Bold))
+        metrics = painter.fontMetrics()
+        height = metrics.height() + 8.0
+        gap = 8.0
+        margin = 10.0
+
+        chips = []
+        for sensor_id in OVERLAY_ORDER:
+            distance = self._readings.get(sensor_id)
+            if distance is not None:
+                text = f"{ULTRASONIC_LABELS[sensor_id]} {distance} cm"
+                width = metrics.horizontalAdvance(text) + 14.0
+                chips.append((text, width, ultrasonic_color(distance)))
+
+        total = sum(width for _, width, _ in chips)
+        total += gap * max(0, len(chips) - 1)
+        x = max(margin, (pixmap.width() - total) / 2.0)
+        y = pixmap.height() - height - margin
+
+        for text, width, color in chips:
+            rect = QRectF(x, y, width, height)
+            painter.setPen(QPen(color, 2))
+            painter.setBrush(QColor(25, 25, 25, 200))
+            painter.drawRoundedRect(rect, 5, 5)
+            painter.setPen(color)
+            painter.drawText(rect, Qt.AlignCenter, text)
+            x += width + gap
+        painter.end()
+        return pixmap

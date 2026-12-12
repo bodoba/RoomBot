@@ -72,7 +72,14 @@ def polar(radius: float, angle_deg: float) -> QPointF:
     return QPointF(radius * math.sin(a), -radius * math.cos(a))
 
 
-def _ultrasonic_color(distance: int) -> QColor:
+def ultrasonic_color(distance: int) -> QColor:
+    """Colour for a measured distance: green > 50 cm, yellow 25..50, red < 25.
+
+    Shared by the robot view and the video overlay so both stay identical.
+
+    @param distance Measured distance in centimetres (>= 0).
+    @return Colour representing the distance band.
+    """
     color = COLOR_OK
     if distance < 25:
         color = COLOR_ALARM
@@ -259,7 +266,7 @@ class RoombaView(QWidget):
             if distance is None:
                 continue
 
-            color = _ultrasonic_color(distance)
+            color = ultrasonic_color(distance)
             outer = (ULTRASONIC_BASE_RADIUS
                      + min(distance, ULTRASONIC_MAX_CM) * ULTRASONIC_MM_PER_CM)
 
