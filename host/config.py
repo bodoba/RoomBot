@@ -27,6 +27,7 @@ PREFIX = "roombot"
 # --- Topics published by the daemon (we subscribe) ---
 TOPIC_STATE = f"{PREFIX}/sensor/state"          # JSON, ~10 Hz
 TOPIC_HEARTBEAT = f"{PREFIX}/sensor/heartbeat"  # text, 1 Hz
+TOPIC_ULTRASONIC = f"{PREFIX}/sensor/ultrasonic"  # JSON, distance in cm
 
 # --- Topics the daemon will subscribe to (we publish) ---
 # NOTE: proposal, not yet implemented in the daemon.

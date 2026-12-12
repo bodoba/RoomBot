@@ -22,12 +22,14 @@ One unit is about 1 mm (the Roomba has a diameter of 340 mm).
 """
 
 import math
+from typing import Dict, Optional
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPainterPath,
+                           QPen, QPolygonF)
 from PySide6.QtWidgets import QWidget
 
-from models import SensorState
+from models import SensorState, UltrasonicReadings
 
 BODY_RADIUS = 170.0                     # mm
 FRAME_MS = 33                           # ~30 frames per second
@@ -41,6 +43,17 @@ COLOR_OK = QColor(70, 200, 110)
 COLOR_ALARM = QColor(235, 60, 60)
 COLOR_BODY = QColor(55, 58, 64)
 COLOR_IDLE = QColor(120, 125, 135)
+COLOR_ULTRASONIC_YELLOW = QColor(255, 215, 0)
+
+# Ultrasonic sensor direction from the front in degrees (clockwise).
+ULTRASONIC_ANGLES = {"front": 0.0, "right": 45.0, "left": -45.0}
+ULTRASONIC_LABELS = {"front": "F", "right": "R", "left": "L"}
+ULTRASONIC_HALF_ANGLE = 12.0            # half opening of the drawn sector
+ULTRASONIC_INNER = BODY_RADIUS - 6.0    # sector starts at the body edge
+ULTRASONIC_BASE_RADIUS = BODY_RADIUS + 8.0
+ULTRASONIC_MM_PER_CM = 0.22             # sector growth per measured cm
+ULTRASONIC_MAX_CM = 100                 # longer distances are drawn equal
+ULTRASONIC_LABEL_RADIUS = BODY_RADIUS + 26.0
 
 
 def lerp_color(a: QColor, b: QColor, t: float) -> QColor:
@@ -59,6 +72,37 @@ def polar(radius: float, angle_deg: float) -> QPointF:
     return QPointF(radius * math.sin(a), -radius * math.cos(a))
 
 
+def _ultrasonic_color(distance: int) -> QColor:
+    color = COLOR_OK
+    if distance < 25:
+        color = COLOR_ALARM
+    elif distance <= 50:
+        color = COLOR_ULTRASONIC_YELLOW
+    return color
+
+
+def _sector_path(angle_deg: float, outer: float) -> QPainterPath:
+    """Annular segment from the body edge outwards, centred on 'angle_deg'.
+
+    Angles are measured clockwise from the front like polar(); Qt arc angles
+    are measured counter-clockwise from 3 o'clock, hence the 90 - angle.
+    """
+    half = ULTRASONIC_HALF_ANGLE
+    inner = ULTRASONIC_INNER
+    if outer < inner + 6.0:
+        outer = inner + 6.0
+    outer_rect = QRectF(-outer, -outer, 2 * outer, 2 * outer)
+    inner_rect = QRectF(-inner, -inner, 2 * inner, 2 * inner)
+
+    path = QPainterPath()
+    path.moveTo(polar(inner, angle_deg - half))
+    path.arcTo(outer_rect, 90.0 - (angle_deg - half), -2 * half)
+    path.lineTo(polar(inner, angle_deg + half))
+    path.arcTo(inner_rect, 90.0 - (angle_deg + half), 2 * half)
+    path.closeSubpath()
+    return path
+
+
 class RoombaView(QWidget):
     """Custom widget that paints the robot and animates the sensors."""
 
@@ -71,6 +115,7 @@ class RoombaView(QWidget):
         self.setMinimumSize(420, 420)
 
         self._state = None                              # latest SensorState or None
+        self._ultrasonic: Dict[str, int] = {}           # latest valid distances
         self._target = {n: 0.0 for n in self._NAMES}    # where values should go
         self._level = {n: 0.0 for n in self._NAMES}     # what is drawn now
         self._phase = 0.0                               # drives pulses and waves
@@ -97,6 +142,17 @@ class RoombaView(QWidget):
         self._target["wall"] = 1.0 if state.wall else 0.0
         for i in range(4):
             self._target[f"cliff{i}"] = 1.0 if state.cliff[i] else 0.0
+
+    def set_ultrasonic_readings(
+            self, readings: Optional[UltrasonicReadings]) -> None:
+        """Set the newest valid ultrasonic readings, keyed by sensor ID."""
+        distances = readings.distances if readings is not None else {}
+        self._ultrasonic = {
+            sensor_id: distance
+            for sensor_id, distance in distances.items()
+            if sensor_id in ULTRASONIC_ANGLES and distance is not None
+        }
+        self.update()
 
     # ------------------------------------------------------------------
     # Animation
@@ -125,6 +181,7 @@ class RoombaView(QWidget):
         self._draw_bumpers(p)
         self._draw_cliff_sensors(p)
         self._draw_wall_sensor(p)
+        self._draw_ultrasonic_sensors(p)
         self._draw_center_text(p)
         p.end()
 
@@ -192,6 +249,46 @@ class RoombaView(QWidget):
         p.setPen(QPen(QColor(20, 20, 20), 2))
         p.setBrush(QBrush(color))
         p.drawEllipse(origin, 7, 7)
+
+    def _draw_ultrasonic_sensors(self, p: QPainter) -> None:
+        """Draw each sensor like the wall sensor: a dot plus a range sector."""
+        pulse = 0.5 + 0.5 * math.sin(self._phase * 2.0)
+
+        for sensor_id, angle in ULTRASONIC_ANGLES.items():
+            distance = self._ultrasonic.get(sensor_id)
+            if distance is None:
+                continue
+
+            color = _ultrasonic_color(distance)
+            outer = (ULTRASONIC_BASE_RADIUS
+                     + min(distance, ULTRASONIC_MAX_CM) * ULTRASONIC_MM_PER_CM)
+
+            # Translucent circle segment in the direction of the sensor.
+            fill = QColor(color)
+            fill.setAlphaF(0.30 + 0.20 * pulse)
+            p.setPen(QPen(color, 2))
+            p.setBrush(QBrush(fill))
+            p.drawPath(_sector_path(angle, outer))
+
+            # Sensor position on the body edge, like the wall sensor dot.
+            p.setPen(QPen(QColor(20, 20, 20), 2))
+            p.setBrush(QBrush(color))
+            p.drawEllipse(polar(BODY_RADIUS - 4, angle), 7, 7)
+
+            # Distance in cm on a dark chip so it stays readable.
+            text = f"{ULTRASONIC_LABELS[sensor_id]} {distance} cm"
+            p.setFont(QFont("Helvetica", 9, QFont.Bold))
+            metrics = p.fontMetrics()
+            width = metrics.horizontalAdvance(text) + 10.0
+            height = metrics.height() + 4.0
+            label = polar(ULTRASONIC_LABEL_RADIUS, angle)
+            chip = QRectF(label.x() - width / 2, label.y() - height / 2,
+                          width, height)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QBrush(QColor(25, 25, 25, 210)))
+            p.drawRoundedRect(chip, 4, 4)
+            p.setPen(QColor(235, 235, 240))
+            p.drawText(chip, Qt.AlignCenter, text)
 
     def _draw_center_text(self, p: QPainter) -> None:
         p.setPen(QColor(230, 230, 235))

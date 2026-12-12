@@ -19,6 +19,7 @@
 
 import json
 from dataclasses import dataclass
+from typing import Dict, Optional
 
 
 @dataclass
@@ -93,3 +94,40 @@ class SensorState:
         except (KeyError, TypeError, json.JSONDecodeError) as exc:
             # Convert all parsing problems into one exception type.
             raise ValueError(f"bad state message: {exc}") from exc
+
+
+@dataclass
+class UltrasonicReadings:
+    """Distances reported by the front, left and right ultrasonic sensors."""
+
+    distances: Dict[str, Optional[int]]
+
+    @classmethod
+    def from_json(cls, text: str) -> "UltrasonicReadings":
+        """Parse ultrasonic sensor readings; negative distances mean no value."""
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"bad ultrasonic message: {exc}") from exc
+
+        if not isinstance(data, dict) or not isinstance(data.get("sensors"), list):
+            raise ValueError("bad ultrasonic message: expected a sensors list")
+
+        distances: Dict[str, Optional[int]] = {
+            "front": None,
+            "left": None,
+            "right": None,
+        }
+        for sensor in data["sensors"]:
+            if not isinstance(sensor, dict) or not isinstance(sensor.get("id"), str):
+                raise ValueError("bad ultrasonic message: invalid sensor entry")
+
+            sensor_id = sensor["id"]
+            if sensor_id in distances:
+                distance = sensor.get("cm")
+                if isinstance(distance, bool) or not isinstance(distance, int):
+                    raise ValueError(
+                        f"bad ultrasonic message: invalid distance for {sensor_id}")
+                distances[sensor_id] = distance if distance >= 0 else None
+
+        return cls(distances)

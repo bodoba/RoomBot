@@ -33,7 +33,7 @@ from gui.status_led import StatusLed
 from gui.video_view import VideoView
 from gui.video_worker import VideoWorker
 from mqtt_client import RoombaMqtt
-from models import SensorState
+from models import SensorState, UltrasonicReadings
 
 
 class MainWindow(QMainWindow):
@@ -73,6 +73,7 @@ class MainWindow(QMainWindow):
         # Connect MQTT signals to our slots (methods below).
         mqtt.connectionChanged.connect(self._on_connection)
         mqtt.stateReceived.connect(self._on_state)
+        mqtt.ultrasonicReceived.connect(self._on_ultrasonic)
         mqtt.packetsLost.connect(self._on_lost)
 
         # Connect video signals to our slots.
@@ -281,6 +282,7 @@ class MainWindow(QMainWindow):
             self._mqtt.stop_driving()       # Make sure the robot stands still.
         else:
             self._view.set_state(None)
+            self._view.set_ultrasonic_readings(None)
             self._set_camera_off()          # The camera state is now unknown.
 
     # ------------------------------------------------------------------
@@ -334,6 +336,9 @@ class MainWindow(QMainWindow):
         self._labels["current"].setText(f"{state.current_ma} mA")
         self._labels["temp"].setText(f"{state.temp_c} °C")
         self._labels["seq"].setText(str(state.seq))
+
+    def _on_ultrasonic(self, readings: UltrasonicReadings) -> None:
+        self._view.set_ultrasonic_readings(readings)
 
     def _on_lost(self, total: int) -> None:
         self._labels["lost"].setText(str(total))

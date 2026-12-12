@@ -29,7 +29,7 @@ import paho.mqtt.client as mqtt
 from PySide6.QtCore import QObject, Signal
 
 import config
-from models import SensorState
+from models import SensorState, UltrasonicReadings
 
 log = logging.getLogger("roomba.mqtt")
 
@@ -41,6 +41,8 @@ class RoombaMqtt(QObject):
     connectionChanged = Signal(bool)
     # Emitted for each valid state message (argument: SensorState).
     stateReceived = Signal(object)
+    # Emitted for each ultrasonic message (argument: UltrasonicReadings).
+    ultrasonicReceived = Signal(object)
     # Emitted for each heartbeat message (argument: text).
     heartbeatReceived = Signal(str)
     # Emitted with the total number of lost state messages so far.
@@ -96,7 +98,8 @@ class RoombaMqtt(QObject):
             return
         log.info("MQTT connected")
         # Subscribe here (not in start) so it is repeated after a reconnect.
-        client.subscribe([(config.TOPIC_STATE, 0), (config.TOPIC_HEARTBEAT, 0)])
+        client.subscribe([(config.TOPIC_STATE, 0), (config.TOPIC_HEARTBEAT, 0),
+                          (config.TOPIC_ULTRASONIC, 0)])
         self.connectionChanged.emit(True)
 
     def _on_connect_fail(self, client, userdata):
@@ -127,6 +130,13 @@ class RoombaMqtt(QObject):
             self.stateReceived.emit(state)
         elif msg.topic == config.TOPIC_HEARTBEAT:
             self.heartbeatReceived.emit(text)
+        elif msg.topic == config.TOPIC_ULTRASONIC:
+            try:
+                readings = UltrasonicReadings.from_json(text)
+            except ValueError as exc:
+                log.warning("Ignoring ultrasonic message: %s", exc)
+            else:
+                self.ultrasonicReceived.emit(readings)
 
     def _track_loss(self, seq: int) -> None:
         """Count gaps in the sequence numbers."""

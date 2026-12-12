@@ -37,7 +37,7 @@
 #define ULTRASONIC_MEASURE_TIMEOUT_MS   100
 
 /** Nominal duration of one measurement cycle, in milliseconds. */
-#define ULTRASONIC_CYCLE_MS             500
+#define ULTRASONIC_CYCLE_MS             250
 
 /** Size of the JSON message buffer. */
 #define ULTRASONIC_JSON_MAX             512
