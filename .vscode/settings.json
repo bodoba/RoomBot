@@ -1,4 +1,5 @@
 {
     "cmake.sourceDirectory": "/Volumes/External T7/Tresorit/Build/RoombBot/rbd",
-    "C_Cpp.default.compileCommands": ""
+    "C_Cpp.default.compileCommands": "",
+    "chat.editing.autoAcceptDelay": 10
 }
