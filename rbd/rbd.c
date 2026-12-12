@@ -40,6 +40,7 @@
 #include "signals.h"
 #include "remotecontrol.h"
 #include "watchdog.h"
+#include "ultrasonic.h"
 
 /**
  * Some globals we can't do without... ;)
@@ -140,6 +141,14 @@ int main( int argc, char *argv[] ) {
         exit(1);
     }
     
+    /* ******************************************************************************* *
+     * Start Ultrasonic Sensor Thread
+     * ******************************************************************************* */ 
+    ultrasonicSensor_t sensors[ULTRASONIC_MAX_SENSORS] = {
+        {0x72, "front"},
+    };
+    ultrasonicStart(sensors, 1, NULL);
+
     /* ******************************************************************************* *
      * Turn on Roomba
      * ******************************************************************************* */ 

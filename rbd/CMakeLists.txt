@@ -25,7 +25,7 @@ set (CMAKE_C_FLAGS "-std=gnu11 -Wall")
 
 pkg_check_modules(MOSQUITTO REQUIRED IMPORTED_TARGET libmosquitto)
 
-add_executable(rbd rbd.c logging.c daemon.c mqtt.c sensors.c serial.c commands.c signals.c remotecontrol.c json.c watchdog.c)
+add_executable(rbd rbd.c logging.c daemon.c mqtt.c sensors.c serial.c commands.c signals.c remotecontrol.c json.c watchdog.c SRF02.c ultrasonic.c)
 
 pkg_check_modules(CJSON QUIET IMPORTED_TARGET libcjson)
 if(NOT CJSON_FOUND)
