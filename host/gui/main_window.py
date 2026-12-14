@@ -45,6 +45,7 @@ class MainWindow(QMainWindow):
         self._connected = False         # Is the broker connection up right now?
         self._wanted = False            # Does the user want a connection?
         self._last_rx = 0.0             # Time of the last state message
+        self._mode = -1                 # Last OI mode reported by the daemon
 
         self.setWindowTitle("Roomba Console")
         self.resize(1150, 720)
@@ -178,6 +179,20 @@ class MainWindow(QMainWindow):
         v.addWidget(start_btn)
         v.addWidget(power_btn)
 
+        # Mode switches. The daemon reports the active mode in packet 35,
+        # so the buttons always show what the robot is really doing.
+        row = QHBoxLayout()
+        self._mode_buttons = {}
+        for mode, text in (("safe", "Safe mode"), ("full", "Full mode")):
+            btn = QPushButton(text)
+            btn.setCheckable(True)
+            btn.setStyleSheet(
+                "QPushButton:checked { background-color: #3cb371; color: white; }")
+            btn.toggled.connect(partial(self._set_mode, mode))
+            row.addWidget(btn)
+            self._mode_buttons[mode] = btn
+        v.addLayout(row)
+
         row = QHBoxLayout()
         self._display_edit = QLineEdit()
         self._display_edit.setMaxLength(4)
@@ -246,6 +261,30 @@ class MainWindow(QMainWindow):
         self._mqtt.stop_driving()
 
     # ------------------------------------------------------------------
+    # Slots: OI mode
+    # ------------------------------------------------------------------
+    def _set_mode(self, mode: str, checked: bool) -> None:
+        """Mode button clicked: request the mode from the daemon.
+
+        Unchecking a mode is not possible, because the robot always runs in
+        one mode. In that case the last reported state is shown again.
+        """
+        if checked:
+            # Show the request at once; the daemon's state message corrects
+            # the buttons if the mode change does not happen.
+            self._show_mode({"safe": 2, "full": 3}[mode])
+            self._mqtt.set_mode(mode)
+        else:
+            self._show_mode(self._mode)
+
+    def _show_mode(self, mode: int) -> None:
+        """Reflect the mode reported by the daemon in the mode buttons."""
+        for name, button in self._mode_buttons.items():
+            button.blockSignals(True)
+            button.setChecked(name == {2: "safe", 3: "full"}.get(mode))
+            button.blockSignals(False)
+
+    # ------------------------------------------------------------------
     # Slots: connection
     # ------------------------------------------------------------------
     def _toggle_connection(self) -> None:
@@ -284,6 +323,7 @@ class MainWindow(QMainWindow):
             self._view.set_state(None)
             self._view.set_ultrasonic_readings(None)
             self._video_view.set_ultrasonic_readings(None)
+            self._show_mode(-1)             # Mode is unknown without data.
             self._set_camera_off()          # The camera state is now unknown.
 
     # ------------------------------------------------------------------
@@ -332,6 +372,8 @@ class MainWindow(QMainWindow):
         self._last_rx = time.monotonic()
         self._view.set_state(state)
         self._labels["mode"].setText(state.mode_name)
+        self._mode = state.mode
+        self._show_mode(state.mode)
         self._labels["battery"].setText(f"{state.battery_percent:.0f} %")
         self._labels["voltage"].setText(f"{state.voltage_mv / 1000:.2f} V")
         self._labels["current"].setText(f"{state.current_ma} mA")

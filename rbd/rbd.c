@@ -56,6 +56,7 @@ mqttIncoming_t mqttSubscriptions[] = {
     {"roombot/cmd/start",        0, &mqttStart,       NULL},
     {"roombot/cmd/power_down",   0, &mqttPowerDown,   NULL},
     {"roombot/cmd/display",      0, &mqttDisplay,     NULL},
+    {"roombot/cmd/mode",         0, &mqttMode,        NULL},
     {NULL, 0, NULL, NULL},
 };
 

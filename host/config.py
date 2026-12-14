@@ -33,6 +33,7 @@ TOPIC_ULTRASONIC = f"{PREFIX}/sensor/ultrasonic"  # JSON, distance in cm
 # NOTE: proposal, not yet implemented in the daemon.
 TOPIC_CMD_DRIVE = f"{PREFIX}/cmd/drive"         # {"velocity": mm/s, "radius": mm}
 TOPIC_CMD_DISPLAY = f"{PREFIX}/cmd/display"     # {"text": "ABCD"}
+TOPIC_CMD_MODE = f"{PREFIX}/cmd/mode"           # {"mode": "passive"|"safe"|"full"}
 TOPIC_CMD_START = f"{PREFIX}/cmd/start"         # {}
 TOPIC_CMD_POWER_DOWN = f"{PREFIX}/cmd/power_down"  # {}
 TOPIC_CMD_CAMERA = f"{PREFIX}/cmd/camera"       # {"enabled": true|false}

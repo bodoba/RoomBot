@@ -68,4 +68,18 @@ void  mqttPowerDown(char *payload, int payloadlen, char *topic, void *user_data)
  */
 void  mqttDisplay(char *payload, int payloadlen, char *topic, void *user_data); 
 
+/**
+ * @brief Set the OI mode of the Roomba
+ *
+ * Switches between Passive, Safe and Full mode. Expects a JSON payload like
+ * {"mode": "safe"}; the values "passive", "safe" and "full" are accepted in
+ * any case. The sensor stream is restarted afterwards.
+ *
+ * @param payload    MQTT payload
+ * @param payloadlen Length of payload
+ * @param topic      MQTT topic
+ * @param user_data  User defined argument
+ */
+void  mqttMode(char *payload, int payloadlen, char *topic, void *user_data);
+
 #endif

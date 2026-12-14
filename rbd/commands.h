@@ -22,6 +22,7 @@
 /** Roomba Open Interface opcodes used by this module.                             */
 #define OI_OP_START             128     /**< Start the OI (Passive mode)           */
 #define OI_OP_SAFE              131     /**< Enter Safe mode                       */
+#define OI_OP_FULL              132     /**< Enter Full mode                       */
 #define OI_OP_POWER             133     /**< Power down the Roomba                 */
 #define OI_OP_DRIVE             137     /**< Drive with velocity and radius        */
 #define OI_OP_MOTORS            138     /**< Switch brushes and vacuum             */
@@ -67,6 +68,24 @@ typedef enum {
  * @return 0 on success, -1 on error (errno set).
  */
 int commandStart(void);
+
+/**
+ * @brief Switch the Open Interface to Passive, Safe or Full mode.
+ *
+ * Sends START first, so the requested mode is reached from every state: it
+ * starts the OI if it is not running yet and brings a robot in Full mode
+ * back to Passive. SAFE or FULL is sent afterwards for the requested mode.
+ *
+ * @note The Roomba must be awake (see commandWake()). START resets the OI,
+ *       so restart the sensor stream with commandStreamStart() afterwards.
+ * @note OFF cannot be selected; use commandPowerDown() instead.
+ *
+ * @param mode OI_MODE_PASSIVE, OI_MODE_SAFE or OI_MODE_FULL.
+ *
+ * @return 0 on success, -1 on error (errno set, EINVAL for OFF or an unknown
+ *         mode).
+ */
+int commandSetMode(OiMode mode);
 
 /**
  * @brief Power down the Roomba.

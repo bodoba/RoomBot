@@ -171,6 +171,10 @@ class RoombaMqtt(QObject):
         """Show up to 4 characters on the Roomba display."""
         self._publish(config.TOPIC_CMD_DISPLAY, {"text": text[:4]})
 
+    def set_mode(self, mode: str) -> None:
+        """Request the OI mode: "passive", "safe" or "full"."""
+        self._publish(config.TOPIC_CMD_MODE, {"mode": mode})
+
     def camera(self, enabled: bool) -> None:
         """Switch the camera on or off on the robot side."""
         self._publish(config.TOPIC_CMD_CAMERA, {"enabled": bool(enabled)})

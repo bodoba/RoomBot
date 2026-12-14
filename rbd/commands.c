@@ -108,6 +108,50 @@ int commandStart(void) {
 	return 0;
 }
 
+int commandSetMode(OiMode mode) {
+	static const uint8_t start[]   = {OI_OP_START};
+	static const uint8_t safe[]    = {OI_OP_SAFE};
+	static const uint8_t full[]    = {OI_OP_FULL};
+	const uint8_t *seq = NULL;
+	size_t len = 0;
+
+	switch (mode) {
+	case OI_MODE_PASSIVE:
+		seq = start;
+		len = sizeof(start);
+		break;
+	case OI_MODE_SAFE:
+		seq = safe;
+		len = sizeof(safe);
+		break;
+	case OI_MODE_FULL:
+		seq = full;
+		len = sizeof(full);
+		break;
+	default:
+		break;
+	}
+	if (seq == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	serialFlushInput();
+	/* START first: SAFE and FULL are only accepted while the OI runs, and
+	 * START brings a robot in Full mode back to Passive. That way the
+	 * requested mode is reached from every starting point. */
+	if (sendSequence(start, sizeof(start)) < 0)
+		return -1;
+	usleep(OI_MODE_CHANGE_US);
+
+	if (mode != OI_MODE_PASSIVE) {
+		if (sendSequence(seq, len) < 0)
+			return -1;
+		usleep(OI_MODE_CHANGE_US);
+	}
+	return 0;
+}
+
 int commandDisplay(const char *text) {
 	uint8_t seq[1 + DISPLAY_DIGITS];
 	unsigned char c;

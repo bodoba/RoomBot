@@ -18,6 +18,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 
 #include "remotecontrol.h"
@@ -123,4 +124,59 @@ void  mqttDisplay(char *payload, int payloadlen, char *topic, void *user_data) {
     }
     if (commandDisplay(text) < 0)
         writeLog(LOG_ERR, "mqttDisplay(): commandDisplay failed: %s", strerror(errno));
+}
+
+/**
+ * @brief Map a mode name from an MQTT payload to an OI mode.
+ *
+ * @param name Mode name, case insensitive.
+ * @param mode Receives the OI mode on success.
+ *
+ * @return 0 on success, -1 if the name is unknown.
+ */
+static int modeFromName(const char *name, OiMode *mode) {
+    int status = -1;
+
+    if (strcasecmp(name, "passive") == 0) {
+        *mode = OI_MODE_PASSIVE;
+        status = 0;
+    } else if (strcasecmp(name, "safe") == 0) {
+        *mode = OI_MODE_SAFE;
+        status = 0;
+    } else if (strcasecmp(name, "full") == 0) {
+        *mode = OI_MODE_FULL;
+        status = 0;
+    }
+    return status;
+}
+
+void  mqttMode(char *payload, int payloadlen, char *topic, void *user_data) {
+    char buf[PAYLOAD_MAX];
+    char text[16];
+    OiMode mode;
+
+    (void)topic;
+    (void)user_data;
+    writeLog(LOG_DEBUG, "mqttMode() called with payload: %.*s", payloadlen, payload);
+
+    if (copyPayload(payload, payloadlen, buf) < 0 ||
+        jsonString(buf, "mode", text, sizeof(text)) < 0) {
+        writeLog(LOG_WARNING, "mqttMode(): no mode in payload");
+        return;
+    }
+    if (modeFromName(text, &mode) < 0) {
+        writeLog(LOG_WARNING, "mqttMode(): unknown mode '%s'", text);
+        return;
+    }
+    /* START inside commandSetMode resets the OI, so the stream is restarted
+     * afterwards to keep the sensor data flowing. */
+    if (commandSetMode(mode) < 0) {
+        writeLog(LOG_ERR, "mqttMode(): commandSetMode failed: %s", strerror(errno));
+        return;
+    }
+    if (commandStreamStart() < 0) {
+        writeLog(LOG_ERR, "mqttMode(): commandStreamStart failed: %s", strerror(errno));
+        return;
+    }
+    writeLog(LOG_INFO, "OI mode set to %s", commandModeName(mode));
 }
